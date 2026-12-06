@@ -1,84 +1,81 @@
-# 2DNumericalMod4Gases — 2D Supersonic Nozzle CFD
+# 2DNumericalMod4Gases — Supersonic Nozzle CFD
+
+[Português (Brasil)](README.pt-BR.md)
+
+Undergraduate thesis, Aeronautical Engineering, Universidade do Vale do Paraíba (UNIVAP), 2026.
 
 **Development and Verification of a Finite Volume Solver for Two-Dimensional Supersonic Flows in Divergent Nozzles**
 
-Undergraduate research project | Aeronautical Engineering | Universidade do Vale do Paraíba (UNIVAP), Brazil | 2026
+## Scientific scope
 
-## Overview
+A cell-centered finite volume solver for the conservative planar Euler equations, using unstructured triangular meshes, weighted least-squares gradients, MUSCL reconstruction, Venkatakrishnan limiting, HLLC with HLL-Davis fallback, and SSP-RK2. Steady nozzle calculations use local pseudo-time stepping; the Sod benchmark uses global physical time.
 
-This Python-based research solver investigates compressible, inviscid flow through the divergent section of a Laval nozzle. It discretizes the conservative two-dimensional Euler equations on unstructured triangular meshes and captures expansion waves, contact discontinuities and shocks without prescribing their internal location.
+The NACA RM E54H25-inspired divergent section has throat diameter 153.670 mm, exit diameter 199.644 mm, half-angle 5°55′ and length approximately 221.810 mm. The planar area ratio is H/H*, approximately 1.299, rather than the axisymmetric squared diameter ratio.
 
-The computational domain is planar, inspired by the conical nozzle geometry in NACA RM E54H25. The planar area ratio is H/H*, not the axisymmetric ratio (D/D*)².
+## Repository map
 
-## Numerical methodology
+| Directory | Contents |
+|---|---|
+| [solver](solver/) | Experiments A, B, C and internal shock restart |
+| [verification/sod](verification/sod/) | Transient solver, exact Riemann solution, original Gmsh geometry and ASCII mesh |
+| [verification/moc](verification/moc/) | Classical planar characteristic network and characteristic backtracking verifier |
+| [verification/quasi1d](verification/quasi1d/) | Isentropic reference and transverse quadrature |
 
-| Component | Approach |
-| --- | --- |
-| Governing equations | Conservative 2D Euler; calorically perfect gas |
-| Spatial discretization | Cell-centered finite volume method; Delaunay triangulation |
-| Reconstruction | MUSCL; weighted least-squares gradients |
-| Limiting | Venkatakrishnan limiter |
-| Interface flux | HLLC approximate Riemann solver; HLL robustness fallback |
-| Time integration | SSP-RK2; local pseudo-time stepping for steady cases |
-| Stability | Face-based CFL, positivity safeguards, continuation and restart diagnostics |
-| Boundaries | Prescribed supersonic inlet, inviscid slip walls, extrapolative supersonic outlet; pressure condition for subsonic outlet in back-pressure study |
+## Installation
 
-## Numerical verification
+Python 3.10 or later is recommended.
 
-The thesis reports comparisons against quasi-one-dimensional isentropic flow, Prandtl–Meyer expansion theory, an independent planar Method of Characteristics (MOC) solution, and the exact Sod shock-tube solution. A back-pressure case demonstrates internal shock formation.
+    python -m pip install -r requirements.txt
 
-| Reported metric | Result |
-| --- | ---: |
-| Errors in mean outlet properties (smooth expansion) | < 0.72% |
-| Mach mean absolute relative error (FVM vs MOC) | 0.511% |
-| Mach relative RMSE (FVM vs MOC) | 0.633% |
-| Mean absolute flow-direction error (FVM vs MOC) | 0.148° |
+### Sod benchmark
+
+    cd verification/sod
+    python Solver_Euler2D_Sod_HLLC_MUSCL_RK2.py
+
+The included mesh contains 3,381 nodes and 6,400 triangular cells. The initial discontinuity is at x=0.5, gamma=1.4, final physical time=0.2. The interface is internal, not a wall. See the [original instructions](verification/sod/README.txt).
+
+### Nozzle experiments
+
+| Script | Purpose |
+|---|---|
+| Solver_NACA_TESTE_A.py | Full MUSCL, CFL 0.02 |
+| Solver_NACA_TESTE_B.py | Full MUSCL, CFL 0.005 |
+| Solver_NACA_TESTE_C.py | CFL 0.005 with frozen limiter |
+| Solver_NACA_Choque_RESTART_280k_ATE_680k.py | Internal shock under back pressure; continuation from 280,000 to 680,000 iterations |
+
+Run from the solver directory after supplying the original Excel point cloud and matching restart CSV specified in each script. Do not substitute a different mesh for a cell-wise restart. The shock reference at x_s/L=0.60 is used to determine back pressure and compare results, not to impose an internal shock location during evolution. Its initial pressure-forcing procedure is distinct from the usual characteristic subsonic outlet condition.
+
+### MOC and quasi-1D verification
+
+Place the appropriate CFD field CSV and, for quasi-1D, centerline CSV in the respective verification directory or configure the paths in the scripts. Run the relevant Python file from its directory. Use the same planar geometry and stagnation conditions for comparisons. The two MOC implementations are distinct numerical approaches, not interchangeable reference outputs.
+
+## Thesis-reported verification results
+
+| Metric | Result |
+|---|---:|
+| Mean outlet property errors vs quasi-1D | < 0.72% |
+| Mach mean absolute relative error vs MOC | 0.511% |
+| Mach relative RMSE vs MOC | 0.633% |
+| Mean absolute flow-direction error | 0.148° |
 | Mach absolute relative error, 95th percentile | 1.262% |
 
-Source: undergraduate thesis, RevG, November 2026. These are thesis-reported results, not automated regression test results for the specific snapshot in this repository.
+Source: thesis RevG, November 2026. These are reported research results, not newly executed regression tests.
 
-## Repository layout
+The mesh refinement study did not demonstrate rigorous steady convergence or mesh independence. The planar inviscid model does not reproduce axisymmetric source terms, viscous stresses or heat conduction. The NACA experiment provides context, not a geometrically identical validation.
 
-- [solver/solver_naca_diagnostic.py](solver/solver_naca_diagnostic.py): later research snapshot for the refined-mesh MUSCL convergence diagnostic; configuration is defined at the top of the script.
-- [TesteAreaDiv3](TesteAreaDiv3): original historical implementation, retained unchanged.
-- [requirements.txt](requirements.txt): Python dependencies.
-- [License](License): original license.
+## Reproducibility status
 
-## Running the research snapshot
-
-```bash
-git clone https://github.com/AerodynamicDeko/2DNumericalMod4Gases.git
-cd 2DNumericalMod4Gases
-python -m pip install -r requirements.txt
-```
-
-The diagnostic script requires the Excel point cloud specified by EXCEL_PATH (X and Y in millimetres) and a matching cell-centered restart CSV when RESTART_REQUIRED is True. These research inputs are not included in the repository at present. Place them in the expected location or adjust the paths in the script before executing:
-
-```bash
-python solver/solver_naca_diagnostic.py
-```
-
-Numba is optional but recommended for performance. The snapshot is a diagnostic configuration, not a turnkey reproduction package for all thesis benchmarks. Dependency versions are not locked.
-
-## Scope and limitations
-
-The model neglects viscous stresses, heat conduction and axisymmetric source terms. The NACA experiment is therefore a contextual comparison, not a geometrically identical validation case. The refinement study did not establish rigorous steady convergence or grid independence. The reported agreement with compatible theoretical references should not be interpreted as certified predictive accuracy for real three-dimensional nozzles.
+The original Sod mesh and geometry are included. The nozzle Excel point clouds and matching restart/field CSV files, full result plots and thesis manuscript are not yet included. No claim of full end-to-end reproducibility is made. Dependency versions are not locked.
 
 ## References
 
-- LeVeque, R. J. *Finite Volume Methods for Hyperbolic Problems*. Cambridge University Press, 2002.
-- Hirsch, C. *Numerical Computation of Internal and External Flows*, Vol. 1. Elsevier, 2007.
-- Venkatakrishnan, V. (1995). [Convergence to steady state solutions of the Euler equations on unstructured grids with limiters](https://doi.org/10.1006/jcph.1995.1084).
-- Gottlieb, S.; Shu, C.-W.; Tadmor, E. (2001). [Strong stability-preserving high-order time discretization methods](https://doi.org/10.1137/S003614450036757X).
-- Sod, G. A. (1978). [A survey of several finite difference methods for systems of nonlinear hyperbolic conservation laws](https://doi.org/10.1016/0021-9991(78)90023-2).
-- Steffen, F. W.; Krull, H. G.; Schmiedlin, R. F. (1954). [NACA RM E54H25](https://ntrs.nasa.gov/citations/19930089328).
-
-## Sobre o projeto (PT-BR)
-
-Trabalho de graduação: **Desenvolvimento e Verificação de um Solver de Volumes Finitos para Escoamentos Supersônicos Bidimensionais em Tubeiras Divergentes**.
-
-O projeto apresenta um solver Euler 2D planar com volumes finitos, MUSCL, limitador de Venkatakrishnan, HLLC e SSP-RK2. A verificação contempla expansão isentrópica, método das características, tubo de Sod e formação de choque interno por contrapressão. Os resultados indicam boa concordância com referências teóricas compatíveis, sem demonstrar independência de malha ou convergência estacionária rigorosa.
+- LeVeque, R. J. (2002). Finite Volume Methods for Hyperbolic Problems.
+- Hirsch, C. (2007). Numerical Computation of Internal and External Flows, Vol. 1.
+- Venkatakrishnan (1995). https://doi.org/10.1006/jcph.1995.1084
+- Gottlieb, Shu and Tadmor (2001). https://doi.org/10.1137/S003614450036757X
+- Sod (1978). https://doi.org/10.1016/0021-9991(78)90023-2
+- NACA RM E54H25 (1954). https://ntrs.nasa.gov/citations/19930089328
 
 ## License
 
-[Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](https://creativecommons.org/licenses/by-nc/4.0/). See the original [license file](License).
+[CC BY-NC 4.0](License), original project license.
